@@ -1,10 +1,12 @@
-// Build-time configuration from Vite env vars. TURN credentials are NEVER hardcoded.
+// Build-time configuration from Vite env vars. Long-lived TURN credentials are NEVER hardcoded.
 const env = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {}) as Record<string, string | undefined>;
 
 export const HASH_ROUTES = env.VITE_HASH_ROUTES === '1';
+export const TURN_API_URL = env.VITE_TURN_API_URL?.trim() || '/api/turn';
 
 export function iceServers(): RTCIceServer[] {
   const servers: RTCIceServer[] = [
+    { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:global.stun.twilio.com:3478' },
   ];
@@ -14,10 +16,17 @@ export function iceServers(): RTCIceServer[] {
   return servers;
 }
 
-export function peerOptions() {
+export function hasStaticTurn(): boolean {
+  return Boolean(env.VITE_TURN_URL?.trim());
+}
+
+export function peerOptions(customIceServers?: RTCIceServer[]) {
   const o: { host?: string; port?: number; path?: string; secure?: boolean; debug: number; config: RTCConfiguration } = {
     debug: 0,
-    config: { iceServers: iceServers() },
+    config: {
+      iceServers: customIceServers && customIceServers.length > 0 ? customIceServers : iceServers(),
+      iceCandidatePoolSize: 4,
+    },
   };
   if (env.VITE_PEER_HOST) {
     o.host = env.VITE_PEER_HOST;

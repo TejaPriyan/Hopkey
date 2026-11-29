@@ -6,12 +6,25 @@ export const PEER_PREFIX = 'hopkey1'; // PeerJS id = `${PEER_PREFIX}-${code}`. C
 export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/1/I/L/O
 export const CODE_LENGTH = 6;
 export const CODE_TTL_MS = 10 * 60 * 1000; // unclaimed codes expire
-export const CONNECT_TIMEOUT_MS = 15_000;
+export const CONNECT_TIMEOUT_MS = 30_000; // generous window for cross-country TURN & strict NAT negotiation
 export const MAX_PIN_ATTEMPTS = 5;
 export const MAX_RECEIVERS = 5;
-export const CHUNK_SIZE = 16 * 1024;
-export const BUFFER_HIGH = 1024 * 1024; // pause sending above this many buffered bytes
-export const BUFFER_LOW = 256 * 1024; // resume below this (bufferedAmountLowThreshold)
+
+// High-speed Mode A streaming & parallel channel parameters
+export const CHUNK_SIZE = 64 * 1024; // 64 KB default SCTP payload (4x larger than legacy 16 KB, universally supported)
+export const MAX_CHUNK_SIZE = 128 * 1024; // up to 128 KB when both peers negotiate >= 256 KB SCTP maxMessageSize
+export const LEGACY_CHUNK_SIZE = 16 * 1024; // fallback when talking to a Protocol v1 peer
+export const READ_BLOCK_SIZE = 2 * 1024 * 1024; // coalesce disk/blob reads into 2 MB super-buffers
+export const DISK_FLUSH_BYTES = 2 * 1024 * 1024; // coalesce FileSystemWritableFileStream writes into 2 MB flushes
+export const HASH_BLOCK_BYTES = 4 * 1024 * 1024; // 4 MB hardware-accelerated WebCrypto SHA-256 verification & resume blocks
+export const BUFFER_HIGH = 4 * 1024 * 1024; // 4 MB in-flight window to saturate high-latency international links
+export const BUFFER_LOW = 1 * 1024 * 1024; // resume below 1 MB (bufferedAmountLowThreshold)
+export const PARALLEL_LANES = 4; // up to 4 striped WebRTC DataChannels on the same PeerConnection
+export const REORDER_WINDOW = 128; // max out-of-order chunks buffered while striping across parallel lanes
+export const PROGRESS_THROTTLE_MS = 100; // 10 Hz UI updates (avoids thousands of React re-renders per file)
+export const RESUME_GRACE_MS = 2 * 60 * 1000; // keep a dropped transfer resumable for 2 minutes
+export const MAX_AUTO_RECONNECTS = 3; // automatic reconnect + resume attempts after a mid-transfer drop
+
 export const WARN_MEMORY_BYTES = 500 * 1024 * 1024; // warn when the browser must hold the whole file in RAM
 export const STREAM_TO_DISK_MIN = 64 * 1024 * 1024; // offer "save to folder" above this size
 

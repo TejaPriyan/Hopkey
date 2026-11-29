@@ -7,8 +7,8 @@ import { formatCode, peerIdFor } from '../lib/code.ts';
 import { describeSessionError, describeTransportError } from '../lib/messages.ts';
 import { canStreamToDisk, openFsSink, pickSaveFolder } from '../lib/chunker.ts';
 import { STREAM_TO_DISK_MIN, WARN_MEMORY_BYTES } from '../lib/config.ts';
-import { formatBytes } from '../lib/format.ts';
-import { useOnline, useWasHidden } from '../hooks.ts';
+import { formatBytes, formatEta, formatSpeed, routeBadge } from '../lib/format.ts';
+import { useOnline, useWakeLock, useWasHidden } from '../hooks.ts';
 import { ItemResults } from '../components/results.tsx';
 import { Notice, ProgressBar, Steps, SuccessMark } from '../components/ui.tsx';
 
@@ -30,9 +30,18 @@ export function ReceiveOnline({ code, onExit, onUseQr }: { code: string; onExit:
     if (!navigator.onLine) return;
     let cancelled = false;
     setConnectError(null); setRx(null);
-    createTransport().connect(peerIdFor(code)).then((conn) => {
+    const transport = createTransport();
+    const targetId = peerIdFor(code);
+    transport.connect(targetId).then((conn) => {
       if (cancelled) { conn.close(); return; }
-      const s = new ReceiverSession(conn, { pin }, () => force());
+      const s = new ReceiverSession(
+        conn,
+        {
+          pin,
+          reconnect: () => transport.connect(targetId),
+        },
+        () => force(),
+      );
       sessionRef.current = s;
       setRx(s);
       s.start();
@@ -44,6 +53,7 @@ export function ReceiveOnline({ code, onExit, onUseQr }: { code: string; onExit:
   const prevOnline = useRef(online);
   useEffect(() => { if (online && !prevOnline.current && !sessionRef.current) retry(); prevOnline.current = online; }, [online]);
   const state = rx?.state ?? 'handshake';
+  useWakeLock(state === 'receiving' || state === 'reconnecting');
 
   if (!online) {
     return <Notice tone="warn" title="Needs internet. Try Offline QR instead" action={<button type="button" className="btn btn-sm btn-primary" onClick={onUseQr}>Scan a QR instead</button>}>Online code uses the internet to connect the two devices.</Notice>;
@@ -68,10 +78,12 @@ export function ReceiveOnline({ code, onExit, onUseQr }: { code: string; onExit:
     );
   }
 
-  const stepIdx = state === 'handshake' ? 0 : state === 'review' ? 1 : state === 'receiving' ? 2 : state === 'done' ? 3 : 0;
+  const stepIdx = state === 'handshake' ? 0 : state === 'review' ? 1 : state === 'receiving' || state === 'reconnecting' ? 2 : state === 'done' ? 3 : 0;
   const failed = state === 'failed' || state === 'rejected' || state === 'cancelled';
   const files = rx?.manifest.filter((m) => m.kind === 'image' || m.kind === 'file') ?? [];
   const big = (rx?.totalBytes ?? 0) >= STREAM_TO_DISK_MIN;
+  const badge = rx ? routeBadge(rx.route, rx.lanes) : null;
+  const eta = rx && rx.etaSec ? formatEta(rx.totalBytes - rx.received, rx.speedBps) : null;
 
   const accept = async (toDisk: boolean) => {
     if (!rx) return;
@@ -86,7 +98,14 @@ export function ReceiveOnline({ code, onExit, onUseQr }: { code: string; onExit:
 
   return (
     <div className="grid gap-4">
-      <p className="m-0 text-muted">Code <strong className="mono text-ink">{formatCode(code)}</strong></p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="m-0 text-muted">Code <strong className="mono text-ink">{formatCode(code)}</strong></p>
+        {badge && (state === 'review' || state === 'receiving' || state === 'done') && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface2 px-2.5 py-0.5 text-xs font-semibold text-ink">
+            <span aria-hidden>{badge.icon}</span>{badge.label}
+          </span>
+        )}
+      </div>
       <Steps steps={STEPS} current={stepIdx} failed={failed} />
 
       {state === 'handshake' && <p className="m-0 text-lg" aria-live="polite">{rx ? 'Waiting for the sender to allow this device…' : 'Connecting to the sender…'}</p>}
@@ -106,9 +125,20 @@ export function ReceiveOnline({ code, onExit, onUseQr }: { code: string; onExit:
         </div>
       )}
 
-      {state === 'receiving' && rx && (<>
+      {(state === 'receiving' || state === 'reconnecting') && rx && (<>
+        {state === 'reconnecting' && (
+          <Notice tone="warn" title={`Connection blipped — reconnecting (attempt ${rx.reconnectAttempt})…`}>
+            Holding {formatBytes(rx.received)} already verified. Will resume automatically once back online.
+          </Notice>
+        )}
         <ProgressBar label="Receiving" value={rx.totalBytes ? rx.received / rx.totalBytes : 1} />
-        <p className="m-0 text-sm text-muted">{formatBytes(rx.received)} of {formatBytes(rx.totalBytes)}. Keep this tab open and in front.</p>
+        <p className="m-0 flex flex-wrap gap-x-3 text-sm text-muted">
+          <span>{formatBytes(rx.received)} of {formatBytes(rx.totalBytes)}</span>
+          {state === 'receiving' && rx.speedBps > 0 && <strong className="mono text-ink">{formatSpeed(rx.speedBps)}</strong>}
+          {state === 'receiving' && eta && <span>~{eta} left</span>}
+          {rx.resumedCount > 0 && <span className="text-ok">Auto-resumed ✓</span>}
+        </p>
+        <p className="m-0 text-sm text-muted">Keep this tab open and in front.</p>
         <button type="button" className="btn btn-quiet justify-self-start" onClick={() => rx.cancel()}>Cancel</button>
       </>)}
 

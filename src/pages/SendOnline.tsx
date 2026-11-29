@@ -9,7 +9,7 @@ import { joinUrl } from '../lib/router.ts';
 import { makeQr } from '../lib/qr/render.ts';
 import { describeSessionError, describeTransportError } from '../lib/messages.ts';
 import { MAX_RECEIVERS } from '../lib/config.ts';
-import { formatBytes } from '../lib/format.ts';
+import { formatBytes, formatEta, formatSpeed, routeBadge } from '../lib/format.ts';
 import { useCountdown, useOnline, useWakeLock, useWasHidden } from '../hooks.ts';
 import { CodeDisplay } from '../components/CodeDisplay.tsx';
 import { QrCanvas } from '../components/QrCanvas.tsx';
@@ -43,6 +43,20 @@ export function SendOnline({ items, onBack, onSwitchOffline }: { items: Item[]; 
   const joinLink = useMemo(() => (snap?.code ? joinUrl(snap.code) : null), [snap?.code]);
   const qr = useMemo(() => (joinLink ? makeQr(joinLink, 'M') : null), [joinLink]);
   const total = items.reduce((n, i) => n + i.size, 0);
+  const canWebShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const shareLink = async () => {
+    if (!joinLink || !snap?.code || !canWebShare) return;
+    try {
+      await navigator.share({
+        title: 'Hopkey file transfer',
+        text: `Open this link to receive ${items.length} item${items.length === 1 ? '' : 's'} (${formatBytes(total)}) — code ${formatCode(snap.code)}`,
+        url: joinLink,
+      });
+    } catch {
+      /* user cancelled share sheet */
+    }
+  };
 
   const offlineNotice = (!online || (snap?.status === 'error' && ['offline', 'signaling', 'timeout'].includes(snap.error ?? ''))) && (
     <Notice tone="warn" title="Needs internet. Try Offline QR instead"
@@ -55,7 +69,7 @@ export function SendOnline({ items, onBack, onSwitchOffline }: { items: Item[]; 
     return (
       <div className="grid gap-5">
         <h1 className="text-4xl">Online code</h1>
-        <p className="m-0 text-muted">{items.length} item{items.length === 1 ? '' : 's'} · {formatBytes(total)}</p>
+        <p className="m-0 text-muted">{items.length} item{items.length === 1 ? '' : 's'} · {formatBytes(total)} · Direct P2P with global encrypted relay</p>
         {offlineNotice}
         <fieldset className="panel grid gap-3">
           <legend className="px-1 font-semibold">Options</legend>
@@ -83,11 +97,17 @@ export function SendOnline({ items, onBack, onSwitchOffline }: { items: Item[]; 
       <h1 className="text-4xl">Your code</h1>
       {offlineNotice}
       {snap?.code ? (
-        <div className="ticket ticket-gold p-5" style={{ '--notch': '70%' } as CSSProperties}>
+        <div className="ticket ticket-gold p-5" style={{ '--notch': '66%' } as CSSProperties}>
           <CodeDisplay code={snap.code} />
           <div className="stub mt-5 flex flex-wrap items-center justify-between gap-2 pt-3">
             <span className="text-sm font-semibold">{left !== null ? `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} if unclaimed` : status === 'done' ? 'Finished' : 'In use'}</span>
-            <CopyButton text={formatCode(snap.code)} label="Copy code" />
+            <div className="flex flex-wrap gap-2">
+              <CopyButton text={formatCode(snap.code)} label="Copy code" />
+              {joinLink && <CopyButton text={joinLink} label="Copy link" />}
+              {canWebShare && joinLink && (
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => void shareLink()}>Share link ↗</button>
+              )}
+            </div>
           </div>
         </div>
       ) : !failed && <p className="m-0 text-lg" aria-live="polite">Getting a code…</p>}
@@ -106,8 +126,38 @@ export function SendOnline({ items, onBack, onSwitchOffline }: { items: Item[]; 
       ))}
 
       {snap?.sessions.filter((s) => s.state === 'offered').map((s) => <p key={s.id} className="m-0" aria-live="polite">{label(s.id)} is looking at your offer…</p>)}
-      {snap?.sessions.filter((s) => s.state === 'sending').map((s) => <ProgressBar key={s.id} label={`Sending to ${label(s.id)}`} value={s.total ? s.sent / s.total : 1} />)}
-      {snap?.sessions.filter((s) => s.error && s.state !== 'pending').map((s) => <Notice key={s.id} tone="warn" title={label(s.id)}>{describeSessionError(s.error, hidden)}</Notice>)}
+
+      {snap?.sessions.filter((s) => s.state === 'sending').map((s) => {
+        const badge = routeBadge(s.route, s.lanes);
+        const eta = s.etaSec ? formatEta(s.total - s.sent, s.speedBps) : null;
+        return (
+          <div key={s.id} className="panel grid gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-sm">Sending to {label(s.id)}</strong>
+              {badge && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-line bg-surface2 px-2.5 py-0.5 text-xs font-semibold text-ink">
+                  <span aria-hidden>{badge.icon}</span>{badge.label}
+                </span>
+              )}
+            </div>
+            <ProgressBar label={`Sending to ${label(s.id)}`} value={s.total ? s.sent / s.total : 1} />
+            <p className="m-0 flex flex-wrap gap-x-3 text-sm text-muted">
+              <span>{formatBytes(s.sent)} of {formatBytes(s.total)}</span>
+              {s.speedBps > 0 && <strong className="mono text-ink">{formatSpeed(s.speedBps)}</strong>}
+              {eta && <span>~{eta} left</span>}
+              {s.resumedFrom > 0 && <span className="text-ok">Resumed from {formatBytes(s.resumedFrom)}</span>}
+            </p>
+          </div>
+        );
+      })}
+
+      {snap?.sessions.filter((s) => s.awaitingResume).map((s) => (
+        <Notice key={`${s.id}-resume`} tone="info" title={`Connection blipped — waiting for ${label(s.id)} to auto-resume…`}>
+          Keep this tab open. {label(s.id)} can reconnect automatically without re-sending already verified blocks.
+        </Notice>
+      ))}
+
+      {snap?.sessions.filter((s) => s.error && s.state !== 'pending' && !s.awaitingResume).map((s) => <Notice key={s.id} tone="warn" title={label(s.id)}>{describeSessionError(s.error, hidden)}</Notice>)}
       {status === 'done' && snap?.allOk && <Notice tone="ok" title="Delivered">Everything arrived and every file passed its SHA-256 check.</Notice>}
 
       {snap?.code && qr && (
@@ -115,8 +165,7 @@ export function SendOnline({ items, onBack, onSwitchOffline }: { items: Item[]; 
           <summary className="cursor-pointer font-semibold">Show a QR for this code</summary>
           <div className="mt-3 grid gap-2">
             <QrCanvas qr={qr} label={`QR code that opens the join link for code ${formatCode(snap.code)}`} maxPx={300} />
-            <p className="m-0 text-sm text-muted">The receiver can scan it with their camera or in this app. It only contains the code, not your data.</p>
-            <CopyButton text={joinLink ?? ''} label="Copy join link" className="justify-self-start" />
+            <p className="m-0 text-sm text-muted">Scan on a nearby phone, or share the link above to send across any network or country. The link only carries the code, never your files.</p>
           </div>
         </details>
       )}

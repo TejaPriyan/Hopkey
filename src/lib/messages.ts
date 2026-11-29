@@ -6,7 +6,7 @@ import { CONNECT_TIMEOUT_MS } from './config.ts';
 export function describeTransportError(kind: TransportErrorKind | string): string {
   switch (kind) {
     case 'peer-not-found': return 'That code was not found. It may have expired or already been used. Ask the sender for a fresh code.';
-    case 'timeout': return `Could not connect within ${CONNECT_TIMEOUT_MS / 1000} seconds. Strict networks, corporate Wi-Fi and VPNs can block direct connections. Try another network, switch the VPN off, or use Offline QR.`;
+    case 'timeout': return `Could not connect within ${CONNECT_TIMEOUT_MS / 1000} seconds. Check that the sender's tab is still open and try again, or switch to Offline QR if both devices are nearby.`;
     case 'offline': return 'You appear to be offline. Online code needs an internet connection.';
     case 'signaling': return 'Could not reach the connection server. Check your internet connection and try again.';
     case 'id-taken': return 'Could not reserve a code. Please try again.';
