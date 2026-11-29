@@ -38,12 +38,12 @@ html, body { transition: background-color .35s ease, color .2s ease; }
 }
 
 @layer components {
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 46px; padding: .55rem 1.2rem; border-radius: 999px; border: 2px solid var(--ink); background: var(--surface); font-weight: 600; cursor: pointer; text-decoration: none; transition: transform .08s ease, box-shadow .08s ease, background-color .3s ease, border-color .3s ease; box-shadow: 0 3px 0 var(--ink); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 46px; padding: .55rem 1.2rem; border-radius: 999px; border: 2px solid var(--ink); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; text-decoration: none; transition: transform .08s ease, box-shadow .08s ease, background-color .3s ease, border-color .3s ease; box-shadow: 0 3px 0 var(--ink); }
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: 0 3px 0 var(--ink); }
 .btn-primary { background: var(--brand); color: var(--brand-ink); }
 .btn-gold { background: var(--gold); color: var(--gold-ink); }
-.btn-quiet { border-color: var(--line); box-shadow: none; background: transparent; }
+.btn-quiet { border-color: var(--line); box-shadow: none; background: transparent; color: inherit; }
 .btn-quiet:active { transform: none; box-shadow: none; }
 .btn-sm { min-height: 36px; padding: .25rem .85rem; font-size: .9rem; box-shadow: 0 2px 0 var(--ink); }
 
