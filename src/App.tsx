@@ -6,6 +6,7 @@ import { BuyMeCoffee } from './components/BuyMeCoffee.tsx';
 import { Home } from './pages/Home.tsx';
 import { SendPage } from './pages/Send.tsx';
 import { ReceivePage } from './pages/Receive.tsx';
+import { ReceiveDrop } from './pages/ReceiveDrop.tsx';
 import { InstantPage } from './pages/Instant.tsx';
 import { Notice } from './components/ui.tsx';
 
@@ -44,6 +45,7 @@ export function App() {
         {route.name === 'send' && <SendPage />}
         {route.name === 'receive' && <ReceivePage />}
         {route.name === 'join' && <ReceivePage key={route.code} initialCode={route.code} />}
+        {route.name === 'drop' && <ReceiveDrop key={route.id} id={route.id} keyB64={route.key} />}
         {route.name === 'instant' && <InstantPage payload={route.payload} />}
         {route.name === 'loopback' && (Loopback ? <Suspense fallback={<p>Loading…</p>}><Loopback /></Suspense> : <Notice tone="info">The loopback page is only available in dev builds.</Notice>)}
         {route.name === 'notfound' && <div className="grid gap-3"><h1 className="text-4xl">Page not found</h1><Link to="/" className="btn justify-self-start no-underline">Go home</Link></div>}
@@ -53,7 +55,7 @@ export function App() {
       <BuyMeCoffee />
 
       <footer className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-line/60 pt-4 text-xs text-muted">
-        <div>No accounts. No uploads to a server. Online code needs internet; Offline QR does not.</div>
+        <div>No accounts. Direct P2P, zero-knowledge encrypted drops, or airplane-mode QR.</div>
         <div className="text-[11px] opacity-75">
           By <span className="font-semibold text-ink">Teja Priyan</span>
         </div>

@@ -23,7 +23,7 @@ const CAMERA_HELP: Record<Exclude<CameraErrorCode, 'unknown'>, string> = {
   unsupported: 'This browser cannot access the camera. You can upload or paste a QR code image below.',
 };
 
-export function ScanPanel({ onJoin, onInstant }: { onJoin: (code: string) => void; onInstant: (payload: string) => void }) {
+export function ScanPanel({ onJoin, onInstant, onDrop }: { onJoin: (code: string) => void; onInstant: (payload: string) => void; onDrop?: (id: string, key: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const scanner = useRef<Scanner | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -31,8 +31,8 @@ export function ScanPanel({ onJoin, onInstant }: { onJoin: (code: string) => voi
   const payload = useRef<Uint8Array | null>(null);
   const painting = useRef(false);
   const alive = useRef(true);
-  const cbs = useRef({ onJoin, onInstant });
-  cbs.current = { onJoin, onInstant };
+  const cbs = useRef({ onJoin, onInstant, onDrop });
+  cbs.current = { onJoin, onInstant, onDrop };
   const lastUnknown = useRef(0);
   const progressAt = useRef({ solved: 0, at: Date.now() });
   const [, bump] = useReducer((n: number) => n + 1, 0);
@@ -67,6 +67,7 @@ export function ScanPanel({ onJoin, onInstant }: { onJoin: (code: string) => voi
     const r = rx.current;
     switch (s.type) {
       case 'join': stop(); cbs.current.onJoin(s.code); return;
+      case 'drop': stop(); cbs.current.onDrop?.(s.id, s.key); return;
       case 'instant': stop(); cbs.current.onInstant(s.payload); return;
       case 'frame': {
         const before = r.decoder.solvedCount;

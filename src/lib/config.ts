@@ -34,6 +34,13 @@ export const MAX_TEXT_BYTES = 100_000;
 export const MAX_NAME_LEN = 120;
 export const MAX_ONLINE_TOTAL_BYTES = 2 * 1024 * 1024 * 1024;
 
+// ---- Mode C (Encrypted Async Drop — cross-timezone zero-knowledge link) ----
+export const DROP_ID_LENGTH = 8; // 8 chars from CODE_ALPHABET (~852 billion combinations)
+export const DROP_MAX_BYTES = 100 * 1024 * 1024; // 100 MB encrypted drop ceiling
+export const DROP_CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB streaming AES-256-GCM frames
+export const DROP_EXPIRY_OPTIONS = [1, 6, 24] as const; // hours
+export const DROP_DOWNLOAD_OPTIONS = [1, 3, 5, 10] as const; // max downloads (1 = burn after reading)
+
 // ---- Mode B (offline QR) ----
 export const QR_MAX_PAYLOAD_BYTES = 2 * 1024 * 1024; // hard cap (compressed + encrypted payload)
 export const QR_WARN_PAYLOAD_BYTES = 300 * 1024; // warn: this takes a long time to scan

@@ -3,6 +3,7 @@ import { isValidCode, normalizeCode } from '../lib/code.ts';
 import { CodeInput } from '../components/CodeInput.tsx';
 import { Notice, Tabs } from '../components/ui.tsx';
 import { useOnline } from '../hooks.ts';
+import { navigate } from '../lib/router.ts';
 import { ReceiveOnline } from './ReceiveOnline.tsx';
 import { ScanPanel } from './ScanPanel.tsx';
 
@@ -32,7 +33,11 @@ export function ReceivePage({ initialCode }: { initialCode?: string }) {
         </div>
       ) : (
         <div role="tabpanel" id="panel-scan" aria-labelledby="tab-scan">
-          <ScanPanel onJoin={(c) => { setCode(c); setTab('code'); }} onInstant={(p) => { location.hash = `#/q/${p}`; }} />
+          <ScanPanel
+            onJoin={(c) => { setCode(c); setTab('code'); }}
+            onInstant={(p) => { location.hash = `#/q/${p}`; }}
+            onDrop={(id, key) => { navigate(`/d/${id}${key ? `#${key}` : ''}`); }}
+          />
         </div>
       )}
     </div>

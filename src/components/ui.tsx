@@ -41,7 +41,7 @@ export function Segmented<T extends string>({ label, value, onChange, options }:
       {options.map((o, i) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} tabIndex={value === o.value ? 0 : -1}
           onClick={() => onChange(o.value)} onKeyDown={(e) => onKey(e, i)}
-          className={`min-h-[42px] rounded-full px-3 font-semibold ${value === o.value ? 'bg-ink text-bg' : 'text-ink'}`}>
+          className={`min-h-[42px] rounded-full px-2 text-sm sm:px-3 sm:text-base font-semibold ${value === o.value ? 'bg-ink text-bg' : 'text-ink'}`}>
           {value === o.value && <span aria-hidden>● </span>}{o.label}
         </button>
       ))}
