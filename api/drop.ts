@@ -224,28 +224,37 @@ export async function GET(request: Request): Promise<Response> {
       });
     }
 
-    let bodyStream: ReadableStream<Uint8Array> = payload.stream;
-    if (isFinalDownload) {
-      // Pipe through a pass-through TransformStream so payload.hkd is purged the instant streaming finishes
-      const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>({
-        transform(chunk, controller) {
-          controller.enqueue(chunk);
-        },
-        async flush() {
-          await del(payloadPath(id)).catch((err) => {
-            console.error('[api/drop] Failed burning payload after stream:', err instanceof Error ? err.message : String(err));
-          });
-        },
-      });
-      void payload.stream.pipeTo(writable).catch(() => undefined);
-      bodyStream = readable;
-    }
+    const reader = payload.stream.getReader();
+    const bodyStream = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const { done, value } = await reader.read();
+          if (done) {
+            if (isFinalDownload) {
+              await del(payloadPath(id)).catch((err) => {
+                console.error('[api/drop] Failed burning payload after stream:', err instanceof Error ? err.message : String(err));
+              });
+            }
+            controller.close();
+            return;
+          }
+          if (value && value.byteLength > 0) controller.enqueue(value);
+        } catch (err) {
+          console.error('[api/drop] Payload stream read error:', err instanceof Error ? err.message : String(err));
+          controller.error(err);
+        }
+      },
+      cancel() {
+        void reader.cancel().catch(() => undefined);
+      },
+    });
 
+    const sizeHeader = payload.blob.size || meta.encryptedSize;
     return new Response(bodyStream, {
       status: 200,
       headers: {
         'Content-Type': 'application/octet-stream',
-        'Content-Length': String(payload.blob.size),
+        ...(sizeHeader > 0 ? { 'Content-Length': String(sizeHeader) } : {}),
         'Cache-Control': 'no-store, max-age=0',
         'X-Hopkey-Burned': isFinalDownload ? '1' : '0',
         'X-Hopkey-Remaining': String(remaining),
