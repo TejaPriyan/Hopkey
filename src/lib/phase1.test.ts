@@ -44,7 +44,7 @@ describe('Phase 1 high-speed + global reliability upgrades', () => {
 
   it('automatically reconnects and resumes a dropped multi-block transfer without re-sending verified blocks', async () => {
     const net = new MockNetwork();
-    net.bytesPerTick = 256 * 1024;
+    net.bytesPerTick = 128 * 1024;
     const data = randomData(HASH_BLOCK_BYTES + 1_500_000, seededRandom(99)); // ~5.7 MB
     let snap: HostSnapshot | null = null;
     const host = new SenderHost(net.transport(), [fileItem(fileOf(data, 'archive.zip'))], {}, (s) => (snap = s));
@@ -89,7 +89,7 @@ describe('Phase 1 high-speed + global reliability upgrades', () => {
     const out = await blobBytes(rx.items[0]!.blob!);
     expect(out.length).toBe(data.length);
     expect(out.every((v, i) => v === data[i])).toBe(true);
-  });
+  }, 20_000);
 
   it('coalesces small writes into large sequential batches in FsSink', async () => {
     const writes: number[] = [];
