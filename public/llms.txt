@@ -1,0 +1,15 @@
+# Hopkey
+
+> Privacy-first peer-to-peer file and text transfer web app by Teja Priyan using direct WebRTC P2P channels and animated fountain-coded QR streams for air-gapped devices — zero accounts, zero cloud storage.
+
+## Live URLs
+- [Hopkey P2P Transfer](https://hopkey.vercel.app/)
+- [Source Code (GitHub)](https://github.com/TejaPriyan/Hopkey)
+
+## Core Capabilities
+- **Direct WebRTC P2P:** Stream text, links, images, and files directly between browsers without uploading payloads to cloud servers.
+- **Air-Gapped QR Fountain Codes:** Transfer data offline across cameras using animated fountain-coded QR sequences.
+- **Installable PWA:** Built with React 19, TypeScript, Vite, PeerJS, jsQR, and Tailwind CSS.
+
+## Author
+- Teja Priyan — [GitHub](https://github.com/TejaPriyan)
